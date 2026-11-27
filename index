@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FINPILOT – Personal Financial Management System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .nav-item.active { background-color: #0f172a; color: #ffffff; }
+    .nav-item:not(.active):hover { background-color: #f1f5f9; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.875rem; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- LOADING OVERLAY -->
+  <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 hidden items-center justify-center">
+    <div class="bg-white px-6 py-5 rounded-2xl shadow-xl flex items-center gap-4 border border-slate-200">
+      <div class="w-7 h-7 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
+      <div>
+        <div id="loadingText" class="font-semibold text-slate-800 text-sm">Syncing with Google Sheet...</div>
+        <div class="text-xs text-slate-500">Verifying double-entry accounting</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden max-w-md px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition-all"></div>
+
+  <!-- CONNECTION / PIN MODAL -->
+  <div id="setupModal" class="fixed inset-0 bg-slate-900/70 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-lg">₹</div>
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">FINPILOT Connection & Security</h2>
+          <p class="text-xs text-slate-500">Connect your Google Apps Script Web App URL</p>
+        </div>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Google Apps Script Web App URL</label>
+          <input id="setupApiUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Security PIN (If configured)</label>
+          <input id="setupPinInput" type="password" placeholder="Enter PIN or leave blank"
+            class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+        </div>
+        <button onclick="saveConnectionConfig()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-sm transition">
+          Connect & Load FINPILOT
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD CATEGORY / PERSON POPUP -->
+  <div id="addCategoryModal" class="fixed inset-0 bg-slate-900/50 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200">
+      <h3 id="addCatModalTitle" class="text-base font-bold text-slate-900 mb-1">+ Add New Category</h3>
+      <p id="addCatModalSub" class="text-xs text-slate-500 mb-4">Saved permanently to Google Spreadsheet</p>
+      <input id="newCategoryNameInput" type="text" placeholder="Enter name..."
+        class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm uppercase mb-4 focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closeAddCategoryModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+        <button onclick="submitNewCategory()" class="px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg">Save Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT TRANSACTION MODAL -->
+  <div id="editTxModal" class="fixed inset-0 bg-slate-900/50 z-40 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 my-8">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Edit Transaction</h3>
+          <p id="editTxIdLabel" class="text-xs text-slate-500 font-mono"></p>
+        </div>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form id="editTxForm" onsubmit="submitEditTransaction(event)" class="space-y-3.5">
+        <input type="hidden" id="editTxId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Date</label>
+            <input type="date" id="editTxDate" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Transaction Type</label>
+            <select id="editTxType" onchange="renderEditDynamicFields()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="INCOME">INCOME</option>
+              <option value="INFLOW">INFLOW</option>
+              <option value="EXPENDITURE">EXPENDITURE</option>
+              <option value="OUTFLOW">OUTFLOW</option>
+              <option value="SAVING FUND">SAVING FUND</option>
+              <option value="TRANSFER">TRANSFER</option>
+            </select>
+          </div>
+        </div>
+        <div id="editDynamicContainer" class="space-y-3"></div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Amount (₹)</label>
+          <input type="number" step="0.01" min="0.01" id="editTxAmount" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm tabular-nums" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+          <input type="text" id="editTxDesc" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeEditModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg">Update & Recalculate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN SHELL -->
+  <div class="flex flex-1">
+    <!-- LEFT SIDEBAR -->
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-30 w-64 bg-white border-r border-slate-200 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col">
+      <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-slate-900 text-emerald-400 flex items-center justify-center font-extrabold text-lg">₹</div>
+          <div>
+            <div class="font-extrabold text-slate-900 tracking-tight leading-none">FINPILOT</div>
+            <div class="text-[11px] text-slate-500 mt-1">Take Control of Every Rupee</div>
+          </div>
+        </div>
+        <button onclick="toggleSidebar()" class="lg:hidden text-slate-500 text-xl">&times;</button>
+      </div>
+
+      <nav class="flex-1 overflow-y-auto p-3 space-y-1 text-sm font-medium text-slate-700" id="navMenu">
+        <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left">
+          <span>📊</span><span>Dashboard</span>
+        </button>
+        <button data-tab="entry" onclick="switchTab('entry')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left">
+          <span>➕</span><span>Transaction Entry</span>
+        </button>
+        <button data-tab="history" onclick="switchTab('history')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left">
+          <span>📜</span><span>Transaction History</span>
+        </button>
+        <button data-tab="opening" onclick="switchTab('opening')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left">
+          <span>🏦</span><span>Opening Balance</span>
+        </button>
+        <button data-tab="accounts" onclick="switchTab('accounts')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left">
+          <span>💳</span><span>Account Management</span>
+        </button>
+        <button data-tab="categories" onclick="switchTab('categories')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left">
+          <span>🏷️</span><span>Category Management</span>
+        </button>
+        <button data-tab="funds" onclick="switchTab('funds')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left">
+          <span>🎯</span><span>Saving Fund Management</span>
+        </button>
+        <button data-tab="latif" onclick="switchTab('latif')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left">
+          <span>🤝</span><span>Latif Da's Account</span>
+        </button>
+        <button data-tab="sog" onclick="switchTab('sog')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left">
+          <span>🕌</span><span>Share of God Account</span>
+        </button>
+        <button data-tab="reports" onclick="switchTab('reports')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left">
+          <span>📑</span><span>Reports and Summaries</span>
+        </button>
+        <button data-tab="settings" onclick="switchTab('settings')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left">
+          <span>⚙️</span><span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="p-3 border-t border-slate-200 text-xs text-slate-500">
+        <div class="flex items-center justify-between">
+          <span>Database</span>
+          <span id="dbStatusBadge" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">Ready</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENT AREA -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+      <!-- TOP STICKY CONTROL BAR -->
+      <header class="no-print sticky top-0 z-20 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-700">☰</button>
+          <h1 id="pageHeaderTitle" class="text-lg font-bold text-slate-900">Dashboard</h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="globalYearSelect" onchange="onPeriodChange()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800">
+            <option value="2025">2025</option>
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+            <option value="2028">2028</option>
+            <option value="2029">2029</option>
+            <option value="2030">2030</option>
+          </select>
+
+          <select id="globalMonthSelect" onchange="onPeriodChange()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800">
+            <option value="1">January</option>
+            <option value="2">February</option>
+            <option value="3">March</option>
+            <option value="4">April</option>
+            <option value="5">May</option>
+            <option value="6">June</option>
+            <option value="7">July</option>
+            <option value="8">August</option>
+            <option value="9">September</option>
+            <option value="10">October</option>
+            <option value="11">November</option>
+            <option value="12">December</option>
+          </select>
+
+          <button onclick="refreshData()" title="Sync with Google Sheet" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium">
+            ↻ Sync
+          </button>
+
+          <button onclick="switchTab('entry')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-xs">
+            + New Entry
+          </button>
+        </div>
+      </header>
+
+      <!-- MAIN DYNAMIC VIEWPORT -->
+      <main class="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- 1. DASHBOARD SECTION -->
+        <section id="tab-dashboard" class="space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+            <div class="card p-5 bg-slate-900 text-white border-slate-900">
+              <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Net Cash & Bank Balance</div>
+              <div id="kpiNetBalance" class="text-2xl font-extrabold text-emerald-400 mt-1 tabular-nums">₹0.00</div>
+              <div class="text-[11px] text-slate-400 mt-2">Sum of all accounts (Zero double-count)</div>
+            </div>
+
+            <div class="card p-5">
+              <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Total Cash Inflow</div>
+              <div id="kpiTotalCashInflow" class="text-2xl font-extrabold text-emerald-600 mt-1 tabular-nums">₹0.00</div>
+              <div class="text-[11px] text-slate-500 mt-2">Direct Income (100% PR) + Inflow</div>
+            </div>
+
+            <div class="card p-5">
+              <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Direct Income (Month / Year)</div>
+              <div id="kpiMonthDirectIncome" class="text-2xl font-extrabold text-emerald-600 mt-1 tabular-nums">₹0.00</div>
+              <div id="kpiYearDirectIncome" class="text-xs text-slate-600 font-medium mt-2 tabular-nums">Yearly: ₹0.00</div>
+            </div>
+
+            <div class="card p-5">
+              <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Direct Expenditure (Month / Year)</div>
+              <div id="kpiMonthDirectExp" class="text-2xl font-extrabold text-red-600 mt-1 tabular-nums">₹0.00</div>
+              <div id="kpiYearDirectExp" class="text-xs text-slate-600 font-medium mt-2 tabular-nums">Yearly: ₹0.00</div>
+            </div>
+
+            <div class="card p-5">
+              <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Share of God Remaining</div>
+              <div id="kpiSogRemaining" class="text-2xl font-extrabold text-amber-600 mt-1 tabular-nums">₹0.00</div>
+              <div id="kpiSogMonthSub" class="text-xs text-slate-600 font-medium mt-2 tabular-nums">Month 5% Alloc: ₹0.00</div>
+            </div>
+          </div>
+
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Cash & Bank Account Balances</h2>
+                <p class="text-xs text-slate-500">Closing balances carried forward automatically each month</p>
+              </div>
+              <button onclick="switchTab('opening')" class="text-xs font-semibold text-emerald-700 hover:underline">Manage Opening Balances →</button>
+            </div>
+            <div id="accountCardsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3"></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="card p-5 flex flex-col">
+              <h3 class="text-base font-bold text-slate-900 mb-3">Inflow & Outflow (Liabilities / Receivables)</h3>
+              <div class="grid grid-cols-2 gap-2.5 mb-3">
+                <div class="p-3 rounded-xl bg-red-50 border border-red-100">
+                  <div class="text-[11px] font-semibold text-red-700 uppercase">Amount I Owe (Red)</div>
+                  <div id="kpiTotalIOwe" class="text-lg font-extrabold text-red-600 tabular-nums mt-0.5">₹0.00</div>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+                  <div class="text-[11px] font-semibold text-emerald-700 uppercase">Owed To Me (Green)</div>
+                  <div id="kpiTotalOwedToMe" class="text-lg font-extrabold text-emerald-600 tabular-nums mt-0.5">₹0.00</div>
+                </div>
+              </div>
+              <div id="dashPersonList" class="flex-1 overflow-y-auto max-h-56 divide-y divide-slate-100 text-sm"></div>
+            </div>
+
+            <div class="card p-5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <h3 class="text-base font-bold text-slate-900">Latif Da's Account (10% Rule)</h3>
+                  <button onclick="switchTab('latif')" class="text-xs font-semibold text-slate-600 hover:underline">Full Ledger →</button>
+                </div>
+                <p class="text-xs text-slate-500 mb-4">Auto-credited 10% from every PROJECT ROAD income</p>
+                <div class="space-y-2.5 text-sm">
+                  <div class="flex justify-between p-2.5 rounded-lg bg-slate-50">
+                    <span class="text-slate-600">Total Allocated (10% + Inflow)</span>
+                    <span id="dashLatifAlloc" class="font-bold text-slate-900 tabular-nums">₹0.00</span>
+                  </div>
+                  <div class="flex justify-between p-2.5 rounded-lg bg-slate-50">
+                    <span class="text-slate-600">Total Paid (Outflow)</span>
+                    <span id="dashLatifPaid" class="font-bold text-emerald-600 tabular-nums">₹0.00</span>
+                  </div>
+                  <div class="flex justify-between p-3 rounded-lg bg-red-50 border border-red-100">
+                    <span class="font-semibold text-red-800">Remaining Balance Owed</span>
+                    <span id="dashLatifRem" class="font-extrabold text-red-600 tabular-nums">₹0.00</span>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
+                Record payments via <strong>OUTFLOW → LATIF DA</strong>
+              </div>
+            </div>
+
+            <div class="card p-5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <h3 class="text-base font-bold text-slate-900">Share of God (5% Ledger)</h3>
+                  <button onclick="switchTab('sog')" class="text-xs font-semibold text-amber-700 hover:underline">Full Ledger →</button>
+                </div>
+                <p class="text-xs text-slate-500 mb-3">5% of Direct Income (90% portion on Project Road)</p>
+                <div class="space-y-2 text-sm">
+                  <div class="flex justify-between">
+                    <span class="text-slate-600">Opening Carried Forward</span>
+                    <span id="dashSogOpen" class="font-semibold tabular-nums">₹0.00</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-600">Current Month Allocation (5%)</span>
+                    <span id="dashSogMonthAlloc" class="font-semibold text-emerald-600 tabular-nums">₹0.00</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-600">Cumulative Allocation</span>
+                    <span id="dashSogCumAlloc" class="font-semibold tabular-nums">₹0.00</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-600">Current Month Payment</span>
+                    <span id="dashSogMonthPaid" class="font-semibold text-red-600 tabular-nums">₹0.00</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-slate-600">Cumulative Payment</span>
+                    <span id="dashSogCumPaid" class="font-semibold tabular-nums">₹0.00</span>
+                  </div>
+                  <div class="flex justify-between p-2.5 rounded-lg bg-amber-50 border border-amber-200 mt-1">
+                    <span class="font-bold text-amber-900">Remaining Balance</span>
+                    <span id="dashSogBal" class="font-extrabold text-amber-700 tabular-nums">₹0.00</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Saving Funds Summary</h3>
+                <p class="text-xs text-slate-500">Tracked via real account transfers • Included inside Cash/Bank balances above</p>
+              </div>
+              <div class="px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-bold text-slate-800 tabular-nums">
+                Total Earmarked Funds: <span id="dashTotalFunds">₹0.00</span>
+              </div>
+            </div>
+            <div id="dashSavingFundsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="card p-5">
+              <h3 class="text-sm font-bold text-slate-900 mb-3">Monthly Direct Income vs. Direct Expenditure</h3>
+              <div class="h-64"><canvas id="chartIncomeVsExp"></canvas></div>
+            </div>
+            <div class="card p-5">
+              <h3 class="text-sm font-bold text-slate-900 mb-3">Category-Wise Direct Expenditure (Selected Month)</h3>
+              <div class="h-64"><canvas id="chartExpCategory"></canvas></div>
+            </div>
+            <div class="card p-5">
+              <h3 class="text-sm font-bold text-slate-900 mb-3">Cash & Bank Account Distribution</h3>
+              <div class="h-64"><canvas id="chartAccountDist"></canvas></div>
+            </div>
+            <div class="card p-5">
+              <h3 class="text-sm font-bold text-slate-900 mb-3">Saving Fund Balances</h3>
+              <div class="h-64"><canvas id="chartSavingFunds"></canvas></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. TRANSACTION ENTRY SECTION -->
+        <section id="tab-entry" class="hidden max-w-2xl mx-auto">
+          <div class="card p-6">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">Record Financial Transaction</h2>
+            <p class="text-xs text-slate-500 mb-5">Every entry is validated and saved directly to your Google Spreadsheet</p>
+
+            <form id="txEntryForm" onsubmit="submitNewTransaction(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">A. Date</label>
+                  <input type="date" id="txDate" required class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">B. Transaction Type</label>
+                  <select id="txType" onchange="renderEntryDynamicFields()" class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-semibold bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+                    <option value="INCOME">1. INCOME</option>
+                    <option value="INFLOW">2. INFLOW</option>
+                    <option value="EXPENDITURE">3. EXPENDITURE</option>
+                    <option value="OUTFLOW">4. OUTFLOW</option>
+                    <option value="SAVING FUND">5. SAVING FUND</option>
+                    <option value="TRANSFER">6. TRANSFER</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="entryDynamicFields" class="space-y-4"></div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">D. Amount (₹)</label>
+                <div class="relative">
+                  <span class="absolute left-3.5 top-2.5 text-slate-500 font-bold">₹</span>
+                  <input type="number" id="txAmount" step="0.01" min="0.01" required placeholder="0.00"
+                    class="w-full pl-8 pr-3 py-2.5 border border-slate-300 rounded-lg text-base font-bold tabular-nums focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+                </div>
+                <div id="liveAccountingPreview" class="mt-2 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200 hidden"></div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">C. Description (Optional)</label>
+                <input type="text" id="txDescription" placeholder="Enter transaction note or reference..."
+                  class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+              </div>
+
+              <div class="pt-2 flex items-center justify-end gap-3">
+                <button type="reset" onclick="setDefaultEntryDate()" class="px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Reset</button>
+                <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-sm shadow-xs">
+                  Save Transaction
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- 3. TRANSACTION HISTORY SECTION -->
+        <section id="tab-history" class="hidden space-y-4">
+          <div class="card p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Transaction History</h2>
+                <p class="text-xs text-slate-500">Sorted newest first • Edit or Delete updates all linked ledgers automatically</p>
+              </div>
+              <span id="historyCountBadge" class="px-3 py-1 rounded-full bg-slate-100 text-xs font-bold text-slate-700">0 Records</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 mb-4">
+              <input type="text" id="filterSearchDesc" oninput="renderTransactionHistory()" placeholder="Search description..." class="px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+              <input type="text" id="filterSearchCat" oninput="renderTransactionHistory()" placeholder="Search category/person..." class="px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+              <select id="filterYear" onchange="renderTransactionHistory()" class="px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white">
+                <option value="">All Years</option>
+                <option value="2025">2025</option><option value="2026">2026</option><option value="2027">2027</option>
+                <option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option>
+              </select>
+              <select id="filterMonth" onchange="renderTransactionHistory()" class="px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white">
+                <option value="">All Months</option>
+                <option value="01">January</option><option value="02">February</option><option value="03">March</option>
+                <option value="04">April</option><option value="05">May</option><option value="06">June</option>
+                <option value="07">July</option><option value="08">August</option><option value="09">September</option>
+                <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+              </select>
+              <select id="filterType" onchange="renderTransactionHistory()" class="px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white">
+                <option value="">All Types</option>
+                <option value="INCOME">INCOME</option><option value="INFLOW">INFLOW</option>
+                <option value="EXPENDITURE">EXPENDITURE</option><option value="OUTFLOW">OUTFLOW</option>
+                <option value="SAVING FUND">SAVING FUND</option><option value="TRANSFER">TRANSFER</option>
+              </select>
+              <select id="filterAccount" onchange="renderTransactionHistory()" class="px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white">
+                <option value="">All Accounts</option>
+              </select>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase">
+                    <th class="py-2.5 px-3">Date & ID</th>
+                    <th class="py-2.5 px-3">Type</th>
+                    <th class="py-2.5 px-3">Category / Person</th>
+                    <th class="py-2.5 px-3">Account Movement</th>
+                    <th class="py-2.5 px-3">Description & Split Info</th>
+                    <th class="py-2.5 px-3 text-right">Amount</th>
+                    <th class="py-2.5 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="txHistoryBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. OPENING BALANCE SECTION -->
+        <section id="tab-opening" class="hidden space-y-5">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="lg:col-span-2 card p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 class="text-lg font-bold text-slate-900">Opening Balances (<span id="obPeriodLabel"></span>)</h2>
+                  <p class="text-xs text-slate-500">Previous month closing automatically carries forward unless overridden here</p>
+                </div>
+                <button onclick="saveOpeningBalancesForm()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg">
+                  Save Opening Balances
+                </button>
+              </div>
+              <div id="openingBalanceList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            </div>
+
+            <div class="card p-5 h-fit">
+              <h3 class="text-base font-bold text-slate-900 mb-1">+ Add New Cash / Bank Account</h3>
+              <p class="text-xs text-slate-500 mb-4">Appears dynamically across every form, report & dashboard</p>
+              <form onsubmit="submitNewAccount(event)" class="space-y-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Account Name</label>
+                  <input type="text" id="newAccName" required placeholder="e.g., HDFC BANK" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm uppercase" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Opening Balance (₹)</label>
+                  <input type="number" step="0.01" id="newAccOpening" value="0" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm tabular-nums" />
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Effective Year</label>
+                    <select id="newAccYear" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                      <option value="2025">2025</option><option value="2026">2026</option><option value="2027">2027</option>
+                      <option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Effective Month</label>
+                    <select id="newAccMonth" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                      <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+                      <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+                      <option value="7">July</option><option value="8">August</option><option value="9">September</option>
+                      <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg">
+                  Create Account
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. ACCOUNT MANAGEMENT SECTION -->
+        <section id="tab-accounts" class="hidden">
+          <div class="card p-5">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">Registered Cash & Bank Accounts</h2>
+            <p class="text-xs text-slate-500 mb-4">View balances or rename accounts across all historical records</p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
+                    <th class="py-2.5 px-3">Account Name</th>
+                    <th class="py-2.5 px-3">Effective From</th>
+                    <th class="py-2.5 px-3 text-right">Opening (Selected Month)</th>
+                    <th class="py-2.5 px-3 text-right">Closing (Selected Month)</th>
+                    <th class="py-2.5 px-3 text-right">Rename</th>
+                  </tr>
+                </thead>
+                <tbody id="accountsMgmtBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. CATEGORY MANAGEMENT SECTION -->
+        <section id="tab-categories" class="hidden grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-slate-900">Income Categories</h3>
+              <button onclick="openAddCategoryModal('INCOME')" class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">+ Add</button>
+            </div>
+            <div id="catListIncome" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-slate-900">Expenditure Categories</h3>
+              <button onclick="openAddCategoryModal('EXPENDITURE')" class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">+ Add</button>
+            </div>
+            <div id="catListExpenditure" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-slate-900">Inflow / Outflow Persons (Unified Directory)</h3>
+              <button onclick="openAddCategoryModal('PERSON')" class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">+ Add Person</button>
+            </div>
+            <div id="catListPerson" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-slate-900">Saving Fund Categories</h3>
+              <button onclick="openAddCategoryModal('SAVING_FUND')" class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">+ Add Fund</button>
+            </div>
+            <div id="catListSavingFund" class="flex flex-wrap gap-2"></div>
+          </div>
+        </section>
+
+        <!-- 7. SAVING FUND MANAGEMENT SECTION -->
+        <section id="tab-funds" class="hidden space-y-5">
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Saving Fund Management</h2>
+                <p class="text-xs text-slate-500">Every fund deposit/withdrawal is backed by an actual account-to-account transfer</p>
+              </div>
+              <button onclick="openAddCategoryModal('SAVING_FUND')" class="px-3.5 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg">+ Add Saving Fund</button>
+            </div>
+            <div id="fundsDetailGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          </div>
+        </section>
+
+        <!-- 8. LATIF DA'S ACCOUNT SECTION -->
+        <section id="tab-latif" class="hidden space-y-5">
+          <div class="card p-5">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">Latif Da's Account Ledger</h2>
+            <p class="text-xs text-slate-500 mb-4">10% automatic allocation from PROJECT ROAD income minus OUTFLOW payments</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-xs text-slate-500 font-semibold uppercase">Total 10% Allocated</div>
+                <div id="latifPageAlloc" class="text-xl font-extrabold text-slate-900 tabular-nums mt-1">₹0.00</div>
+              </div>
+              <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+                <div class="text-xs text-emerald-700 font-semibold uppercase">Total Paid (Outflow)</div>
+                <div id="latifPagePaid" class="text-xl font-extrabold text-emerald-600 tabular-nums mt-1">₹0.00</div>
+              </div>
+              <div class="p-4 rounded-xl bg-red-50 border border-red-200">
+                <div class="text-xs text-red-700 font-semibold uppercase">Remaining Balance</div>
+                <div id="latifPageRem" class="text-xl font-extrabold text-red-600 tabular-nums mt-1">₹0.00</div>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase">
+                    <th class="py-2.5 px-3">Date</th>
+                    <th class="py-2.5 px-3">Entry Type</th>
+                    <th class="py-2.5 px-3">Account</th>
+                    <th class="py-2.5 px-3">Description</th>
+                    <th class="py-2.5 px-3 text-right">Credit (+10%)</th>
+                    <th class="py-2.5 px-3 text-right">Debit (Paid)</th>
+                  </tr>
+                </thead>
+                <tbody id="latifLedgerBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. SHARE OF GOD ACCOUNT SECTION -->
+        <section id="tab-sog" class="hidden space-y-5">
+          <div class="card p-5">
+            <h2 class="text-lg font-bold text-slate-900 mb-1">Share of God – 5% Double-Entry Ledger</h2>
+            <p class="text-xs text-slate-500 mb-4">Automatically allocates 5% of Direct Income (90% on Project Road). Carries forward indefinitely.</p>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] text-slate-500 font-semibold">Opening Balance</div>
+                <div id="sogPageOpen" class="text-base font-bold tabular-nums mt-1">₹0.00</div>
+              </div>
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                <div class="text-[11px] text-emerald-700 font-semibold">Month Allocation</div>
+                <div id="sogPageMonthAlloc" class="text-base font-bold text-emerald-700 tabular-nums mt-1">₹0.00</div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] text-slate-500 font-semibold">Cumulative Alloc</div>
+                <div id="sogPageCumAlloc" class="text-base font-bold tabular-nums mt-1">₹0.00</div>
+              </div>
+              <div class="p-3 rounded-xl bg-red-50 border border-red-200">
+                <div class="text-[11px] text-red-700 font-semibold">Month Payment</div>
+                <div id="sogPageMonthPaid" class="text-base font-bold text-red-600 tabular-nums mt-1">₹0.00</div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] text-slate-500 font-semibold">Cumulative Paid</div>
+                <div id="sogPageCumPaid" class="text-base font-bold tabular-nums mt-1">₹0.00</div>
+              </div>
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-300">
+                <div class="text-[11px] text-amber-900 font-bold">Remaining Balance</div>
+                <div id="sogPageRem" class="text-base font-extrabold text-amber-700 tabular-nums mt-1">₹0.00</div>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase">
+                    <th class="py-2.5 px-3">Date</th>
+                    <th class="py-2.5 px-3">Entry Type</th>
+                    <th class="py-2.5 px-3">Description</th>
+                    <th class="py-2.5 px-3 text-right">Allocation (5%)</th>
+                    <th class="py-2.5 px-3 text-right">Payment (Paid)</th>
+                  </tr>
+                </thead>
+                <tbody id="sogLedgerBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. REPORTS & SUMMARIES SECTION -->
+        <section id="tab-reports" class="hidden space-y-6">
+          <div class="flex items-center justify-between no-print">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Monthly & Yearly Financial Statements</h2>
+              <p class="text-xs text-slate-500">Generated strictly from verified spreadsheet transactions</p>
+            </div>
+            <button onclick="window.print()" class="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg">🖨️ Print / Save PDF</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="card p-5 space-y-3 text-sm">
+              <h3 id="repMonthlyTitle" class="font-bold text-base text-slate-900 border-b pb-2">Monthly Statement</h3>
+              <div class="flex justify-between"><span>Opening Cash/Bank Balance</span><span id="repMOpen" class="font-semibold tabular-nums">₹0.00</span></div>
+              <div class="flex justify-between text-emerald-700"><span>Total Direct Income</span><span id="repMDirectInc" class="font-semibold tabular-nums">₹0.00</span></div>
+              <div class="flex justify-between text-emerald-700"><span>Total Inflow (Incl. 10% Project Road)</span><span id="repMInflow" class="font-semibold tabular-nums">₹0.00</span></div>
+              <div class="flex justify-between font-bold bg-emerald-50 px-2 py-1 rounded"><span>Total Cash Inflow</span><span id="repMCashInflow" class="tabular-nums">₹0.00</span></div>
+              <div class="flex justify-between text-red-600"><span>Total Direct Expenditure</span><span id="repMDirectExp" class="font-semibold tabular-nums">₹0.00</span></div>
+              <div class="flex justify-between text-red-600"><span>Total Outflow</span><span id="repMOutflow" class="font-semibold tabular-nums">₹0.00</span></div>
+              <div class="flex justify-between text-slate-600"><span>Total Transfers</span><span id="repMTransfer" class="font-semibold tabular-nums">₹0.00</span></div>
+              <div class="flex justify-between font-extrabold text-base border-t pt-2"><span>Closing Cash/Bank Balance</span><span id="repMClose" class="tabular-nums">₹0.00</span></div>
+            </div>
+
+            <div class="card p-5 space-y-3 text-sm">
+              <h3 id="repYearlyTitle" class="font-bold text-base text-slate-900 border-b pb-2">Yearly Statement</h3>
+              <div class="flex justify-between text-emerald-700"><span>Annual Direct Income</span><span id="repYDirectInc" class="font-bold tabular-nums">₹0.00</span></div>
+              <div class="flex justify-between text-red-600"><span>Annual Direct Expenditure</span><span id="repYDirectExp" class="font-bold tabular-nums">₹0.00</span></div>
+              <div class="flex justify-between font-bold"><span>Annual Net Surplus / Deficit</span><span id="repYSurplus" class="tabular-nums">₹0.00</span></div>
+              <div class="overflow-x-auto pt-2">
+                <table class="w-full text-xs text-left">
+                  <thead>
+                    <tr class="bg-slate-50 border-b">
+                      <th class="py-1.5 px-2">Month</th>
+                      <th class="py-1.5 px-2 text-right">Income</th>
+                      <th class="py-1.5 px-2 text-right">Expenditure</th>
+                      <th class="py-1.5 px-2 text-right">Closing Bal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="repYearlyTableBody" class="divide-y"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 11. SETTINGS SECTION -->
+        <section id="tab-settings" class="hidden max-w-2xl space-y-5">
+          <div class="card p-6 space-y-4">
+            <h2 class="text-lg font-bold text-slate-900">System Settings & Backup</h2>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">https://script.google.com/macros/s/AKfycbxEyMASA6gsc9v4IYBFzR6CIdY5DfBIgigEfNlD9WTvNppnWNXxscNrpxaici8yg04IGA/exec</label>
+              <input id="settingsApiUrl" type="url" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">App Security PIN (Leave blank to disable)</label>
+              <input id="settingsPin" type="password" placeholder="Set or update PIN" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div class="flex flex-wrap gap-3 pt-2">
+              <button onclick="saveSettingsPage()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg">Save Settings</button>
+              <button onclick="downloadJsonBackup()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg">Download Full Spreadsheet Backup (JSON)</button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+<script>
+  // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL INSIDE THE QUOTES BELOW SO REFRESH NEVER DISCONNECTS:
+  const DEFAULT_API_URL = '';
+
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  let APP_STATE = null
