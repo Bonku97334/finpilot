@@ -13,6 +13,8 @@
     .nav-item.active { background-color: #0f172a; color: #ffffff; }
     .nav-item:not(.active):hover { background-color: #f1f5f9; }
     .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.875rem; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+    .clickable-card { cursor: pointer; transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease; }
+    .clickable-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15,23,42,0.08); border-color: #94a3b8; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     @media print {
       .no-print { display: none !important; }
@@ -35,6 +37,42 @@
 
   <!-- TOAST NOTIFICATION -->
   <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden max-w-md px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition-all"></div>
+
+  <!-- ONE-CLICK EXECUTIVE QUICK SUMMARY MODAL -->
+  <div id="quickSummaryModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl border border-slate-200 my-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">⚡ 1-CLICK EXECUTIVE SNAPSHOT</span>
+            <span id="qsPeriodBadge" class="text-xs font-bold text-slate-600"></span>
+          </div>
+          <h2 class="text-lg font-extrabold text-slate-900 mt-1">FINPILOT Complete Financial Summary</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="copyQuickSummaryText()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg">
+            📋 Copy Summary Text
+          </button>
+          <button onclick="closeQuickSummary()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-bold">&times;</button>
+        </div>
+      </div>
+      <div id="quickSummaryBody" class="mt-4 space-y-4 max-h-[75vh] overflow-y-auto pr-1 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- DRILL-DOWN DETAIL MODAL -->
+  <div id="drillDownModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 my-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div>
+          <h3 id="drillTitle" class="text-base font-extrabold text-slate-900">Breakdown</h3>
+          <p id="drillSub" class="text-xs text-slate-500"></p>
+        </div>
+        <button onclick="closeDrillDown()" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-base font-bold">&times;</button>
+      </div>
+      <div id="drillBody" class="mt-4 max-h-[70vh] overflow-y-auto"></div>
+    </div>
+  </div>
 
   <!-- CONNECTION / PIN MODAL -->
   <div id="setupModal" class="fixed inset-0 bg-slate-900/70 z-40 hidden items-center justify-center p-4">
@@ -192,8 +230,8 @@
           <h1 id="pageHeaderTitle" class="text-lg font-bold text-slate-900">Dashboard</h1>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-          <select id="globalYearSelect" onchange="onPeriodChange()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="globalYearSelect" onchange="onPeriodChange()" class="px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800">
             <option value="2025">2025</option>
             <option value="2026">2026</option>
             <option value="2027">2027</option>
@@ -202,7 +240,7 @@
             <option value="2030">2030</option>
           </select>
 
-          <select id="globalMonthSelect" onchange="onPeriodChange()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800">
+          <select id="globalMonthSelect" onchange="onPeriodChange()" class="px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800">
             <option value="1">January</option>
             <option value="2">February</option>
             <option value="3">March</option>
@@ -216,6 +254,10 @@
             <option value="11">November</option>
             <option value="12">December</option>
           </select>
+
+          <button onclick="openQuickSummary()" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg text-sm font-extrabold shadow-xs">
+            ⚡ Quick Summary
+          </button>
 
           <button onclick="refreshData()" title="Sync with Google Sheet" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium">
             ↻ Sync
@@ -232,52 +274,86 @@
 
         <!-- 1. DASHBOARD SECTION -->
         <section id="tab-dashboard" class="space-y-6">
+          <!-- TODAY'S ACTIVITY STRIP -->
+          <div class="card px-4 py-3 bg-slate-50/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-4 text-xs">
+              <span class="font-bold text-slate-800">📅 Today (<span id="todayDateLabel"></span>):</span>
+              <span class="text-emerald-700 font-bold tabular-nums">Money In: <span id="todayInTotal">₹0.00</span></span>
+              <span class="text-red-600 font-bold tabular-nums">Money Out: <span id="todayOutTotal">₹0.00</span></span>
+              <span class="text-slate-500"><span id="todayTxCount">0</span> transactions today</span>
+            </div>
+            <button onclick="viewTodaysEntries()" class="text-xs font-bold text-emerald-700 hover:underline">
+              View Today's Entries →
+            </button>
+          </div>
+
+          <!-- NET BALANCE & CLICKABLE KPI CARDS -->
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-            <div class="card p-5 bg-slate-900 text-white border-slate-900">
-              <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Net Cash & Bank Balance</div>
+            <div onclick="openQuickSummary()" class="card clickable-card p-5 bg-slate-900 text-white border-slate-900" title="Click for Complete Executive Snapshot">
+              <div class="flex items-center justify-between">
+                <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Net Cash & Bank Balance</span>
+                <span class="text-[10px] text-emerald-400">⚡ View All</span>
+              </div>
               <div id="kpiNetBalance" class="text-2xl font-extrabold text-emerald-400 mt-1 tabular-nums">₹0.00</div>
-              <div class="text-[11px] text-slate-400 mt-2">Sum of all accounts (Zero double-count)</div>
+              <div class="text-[11px] text-slate-400 mt-2">Click for 1-click full summary</div>
             </div>
 
-            <div class="card p-5">
-              <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Total Cash Inflow</div>
+            <div onclick="openIncomeDrillDown()" class="card clickable-card p-5" title="Click for Category-Wise Income Breakdown">
+              <div class="flex items-center justify-between">
+                <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Total Cash Inflow</span>
+                <span class="text-[10px] font-semibold text-emerald-700">Details ↗</span>
+              </div>
               <div id="kpiTotalCashInflow" class="text-2xl font-extrabold text-emerald-600 mt-1 tabular-nums">₹0.00</div>
               <div class="text-[11px] text-slate-500 mt-2">Direct Income (100% PR) + Inflow</div>
             </div>
 
-            <div class="card p-5">
-              <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Direct Income (Month / Year)</div>
+            <div onclick="openIncomeDrillDown()" class="card clickable-card p-5" title="Click for Category-Wise Direct Income">
+              <div class="flex items-center justify-between">
+                <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Direct Income</span>
+                <span class="text-[10px] font-semibold text-emerald-700">Breakdown ↗</span>
+              </div>
               <div id="kpiMonthDirectIncome" class="text-2xl font-extrabold text-emerald-600 mt-1 tabular-nums">₹0.00</div>
               <div id="kpiYearDirectIncome" class="text-xs text-slate-600 font-medium mt-2 tabular-nums">Yearly: ₹0.00</div>
             </div>
 
-            <div class="card p-5">
-              <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Direct Expenditure (Month / Year)</div>
+            <div onclick="openExpenditureDrillDown()" class="card clickable-card p-5" title="Click for Category-Wise Direct Expenditure">
+              <div class="flex items-center justify-between">
+                <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Direct Expenditure</span>
+                <span class="text-[10px] font-semibold text-red-600">Breakdown ↗</span>
+              </div>
               <div id="kpiMonthDirectExp" class="text-2xl font-extrabold text-red-600 mt-1 tabular-nums">₹0.00</div>
               <div id="kpiYearDirectExp" class="text-xs text-slate-600 font-medium mt-2 tabular-nums">Yearly: ₹0.00</div>
             </div>
 
-            <div class="card p-5">
-              <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Share of God Remaining</div>
+            <div onclick="switchTab('sog')" class="card clickable-card p-5" title="Open Share of God Ledger">
+              <div class="flex items-center justify-between">
+                <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Share of God Bal</span>
+                <span class="text-[10px] font-semibold text-amber-700">Ledger ↗</span>
+              </div>
               <div id="kpiSogRemaining" class="text-2xl font-extrabold text-amber-600 mt-1 tabular-nums">₹0.00</div>
               <div id="kpiSogMonthSub" class="text-xs text-slate-600 font-medium mt-2 tabular-nums">Month 5% Alloc: ₹0.00</div>
             </div>
           </div>
 
+          <!-- CLICKABLE CASH & BANK ACCOUNT CARDS -->
           <div class="card p-5">
             <div class="flex items-center justify-between mb-4">
               <div>
                 <h2 class="text-base font-bold text-slate-900">Cash & Bank Account Balances</h2>
-                <p class="text-xs text-slate-500">Closing balances carried forward automatically each month</p>
+                <p class="text-xs text-slate-500">Click any account card to inspect its monthly mini-statement</p>
               </div>
               <button onclick="switchTab('opening')" class="text-xs font-semibold text-emerald-700 hover:underline">Manage Opening Balances →</button>
             </div>
             <div id="accountCardsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3"></div>
           </div>
 
+          <!-- INFLOW/OUTFLOW (WITH FILTER PILLS), LATIF DA & SHARE OF GOD PANELS -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div class="card p-5 flex flex-col">
-              <h3 class="text-base font-bold text-slate-900 mb-3">Inflow & Outflow (Liabilities / Receivables)</h3>
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-base font-bold text-slate-900">Party & Person Ledger</h3>
+                <span class="text-[10px] text-slate-400">Click name for history</span>
+              </div>
               <div class="grid grid-cols-2 gap-2.5 mb-3">
                 <div class="p-3 rounded-xl bg-red-50 border border-red-100">
                   <div class="text-[11px] font-semibold text-red-700 uppercase">Amount I Owe (Red)</div>
@@ -288,7 +364,13 @@
                   <div id="kpiTotalOwedToMe" class="text-lg font-extrabold text-emerald-600 tabular-nums mt-0.5">₹0.00</div>
                 </div>
               </div>
-              <div id="dashPersonList" class="flex-1 overflow-y-auto max-h-56 divide-y divide-slate-100 text-sm"></div>
+              <div class="flex flex-wrap gap-1.5 mb-2.5 text-[11px] font-semibold">
+                <button onclick="setPersonFilter('ALL')" id="pFilter-ALL" class="px-2.5 py-1 rounded-md bg-slate-900 text-white">All</button>
+                <button onclick="setPersonFilter('I_OWE')" id="pFilter-I_OWE" class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700">I Owe</button>
+                <button onclick="setPersonFilter('OWES_ME')" id="pFilter-OWES_ME" class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700">Owed To Me</button>
+                <button onclick="setPersonFilter('SETTLED')" id="pFilter-SETTLED" class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700">Settled</button>
+              </div>
+              <div id="dashPersonList" class="flex-1 overflow-y-auto max-h-52 divide-y divide-slate-100 text-sm"></div>
             </div>
 
             <div class="card p-5 flex flex-col justify-between">
@@ -449,7 +531,10 @@
                 <h2 class="text-lg font-bold text-slate-900">Transaction History</h2>
                 <p class="text-xs text-slate-500">Sorted newest first • Edit or Delete updates all linked ledgers automatically</p>
               </div>
-              <span id="historyCountBadge" class="px-3 py-1 rounded-full bg-slate-100 text-xs font-bold text-slate-700">0 Records</span>
+              <div class="flex items-center gap-2">
+                <button onclick="clearHistoryFilters()" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Clear Filters</button>
+                <span id="historyCountBadge" class="px-3 py-1 rounded-full bg-slate-900 text-xs font-bold text-white">0 Records</span>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 mb-4">
@@ -477,6 +562,7 @@
                 <option value="">All Accounts</option>
               </select>
             </div>
+            <input type="hidden" id="filterExactDate" value="" />
 
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs">
@@ -706,15 +792,20 @@
 
         <!-- 10. REPORTS & SUMMARIES SECTION -->
         <section id="tab-reports" class="hidden space-y-6">
-          <div class="flex items-center justify-between no-print">
+          <div class="flex flex-wrap items-center justify-between gap-3 no-print">
             <div>
-              <h2 class="text-lg font-bold text-slate-900">Monthly & Yearly Financial Statements</h2>
+              <h2 class="text-lg font-bold text-slate-900">Monthly, Yearly & Category-Wise Summaries</h2>
               <p class="text-xs text-slate-500">Generated strictly from verified spreadsheet transactions</p>
             </div>
-            <button onclick="window.print()" class="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg">🖨️ Print / Save PDF</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="setReportView('ALL')" id="repBtn-ALL" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">All Summaries</button>
+              <button onclick="setReportView('STATEMENTS')" id="repBtn-STATEMENTS" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Monthly & Yearly</button>
+              <button onclick="setReportView('CATEGORIES')" id="repBtn-CATEGORIES" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Category Matrix</button>
+              <button onclick="window.print()" class="px-3.5 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded-lg">🖨️ Print / PDF</button>
+            </div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div id="repBlockStatements" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div class="card p-5 space-y-3 text-sm">
               <h3 id="repMonthlyTitle" class="font-bold text-base text-slate-900 border-b pb-2">Monthly Statement</h3>
               <div class="flex justify-between"><span>Opening Cash/Bank Balance</span><span id="repMOpen" class="font-semibold tabular-nums">₹0.00</span></div>
@@ -745,6 +836,36 @@
                   <tbody id="repYearlyTableBody" class="divide-y"></tbody>
                 </table>
               </div>
+            </div>
+          </div>
+
+          <div id="repBlockCategories" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="card p-5">
+              <h3 class="font-bold text-base text-slate-900 border-b pb-2 mb-3">Category-Wise Direct Income (Month vs. Year)</h3>
+              <table class="w-full text-xs text-left">
+                <thead>
+                  <tr class="bg-slate-50 border-b text-slate-600 uppercase">
+                    <th class="py-2 px-2">Income Category</th>
+                    <th class="py-2 px-2 text-right">Selected Month</th>
+                    <th class="py-2 px-2 text-right">Selected Year</th>
+                  </tr>
+                </thead>
+                <tbody id="repCatIncomeBody" class="divide-y"></tbody>
+              </table>
+            </div>
+
+            <div class="card p-5">
+              <h3 class="font-bold text-base text-slate-900 border-b pb-2 mb-3">Category-Wise Direct Expenditure (Month vs. Year)</h3>
+              <table class="w-full text-xs text-left">
+                <thead>
+                  <tr class="bg-slate-50 border-b text-slate-600 uppercase">
+                    <th class="py-2 px-2">Expenditure Category</th>
+                    <th class="py-2 px-2 text-right">Selected Month</th>
+                    <th class="py-2 px-2 text-right">Selected Year</th>
+                  </tr>
+                </thead>
+                <tbody id="repCatExpBody" class="divide-y"></tbody>
+              </table>
             </div>
           </div>
         </section>
@@ -778,6 +899,7 @@
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   let APP_STATE = null;
   let PENDING_ADD_CAT_TYPE = '';
+  let PERSON_FILTER = 'ALL';
   let CHARTS = {};
 
   function getApiUrl() {
@@ -876,6 +998,7 @@
 
   function renderAllViews() {
     if (!APP_STATE) return;
+    renderTodayStrip();
     renderDashboard();
     renderEntryDynamicFields();
     renderTransactionHistory();
@@ -893,7 +1016,304 @@
     return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+  /* ================= TODAY'S ACTIVITY STRIP ================= */
+  function renderTodayStrip() {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    document.getElementById('todayDateLabel').textContent = todayStr;
+    let tIn = 0, tOut = 0, count = 0;
+    (APP_STATE.transactions || []).forEach(t => {
+      if (t.date === todayStr) {
+        count++;
+        if (t.type === 'INCOME' || t.type === 'INFLOW') tIn += t.amount;
+        if (t.type === 'EXPENDITURE' || t.type === 'OUTFLOW') tOut += t.amount;
+      }
+    });
+    document.getElementById('todayInTotal').textContent = fmtINR(tIn);
+    document.getElementById('todayOutTotal').textContent = fmtINR(tOut);
+    document.getElementById('todayTxCount').textContent = count;
+  }
+
+  function viewTodaysEntries() {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    clearHistoryFilters(false);
+    document.getElementById('filterExactDate').value = todayStr;
+    switchTab('history');
+    renderTransactionHistory();
+  }
+
+  /* ================= 1-CLICK EXECUTIVE QUICK SUMMARY ================= */
+  function openQuickSummary() {
+    if (!APP_STATE) return;
+    const k = APP_STATE.kpis;
+    const mName = MONTHS[APP_STATE.selectedMonth - 1];
+    const yr = APP_STATE.selectedYear;
+    document.getElementById('qsPeriodBadge').textContent = `${mName} ${yr}`;
+
+    const accPills = APP_STATE.accounts.map(a => `
+      <div class="flex justify-between px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+        <span class="font-semibold text-slate-700">${a.name}</span>
+        <span class="font-bold tabular-nums ${a.closingBalance >= 0 ? 'text-emerald-700' : 'text-red-600'}">${fmtINR(a.closingBalance)}</span>
+      </div>
+    `).join('');
+
+    const surplus = k.monthDirectIncome - k.monthDirectExpenditure;
+
+    document.getElementById('quickSummaryBody').innerHTML = `
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="p-3.5 rounded-xl bg-slate-900 text-white">
+          <div class="text-[10px] uppercase text-slate-400 font-semibold">Net Cash & Bank</div>
+          <div class="text-lg font-extrabold text-emerald-400 tabular-nums mt-0.5">${fmtINR(k.netBalance)}</div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+          <div class="text-[10px] uppercase text-emerald-800 font-semibold">Month Direct Income</div>
+          <div class="text-lg font-extrabold text-emerald-700 tabular-nums mt-0.5">${fmtINR(k.monthDirectIncome)}</div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-red-50 border border-red-200">
+          <div class="text-[10px] uppercase text-red-800 font-semibold">Month Direct Expense</div>
+          <div class="text-lg font-extrabold text-red-600 tabular-nums mt-0.5">${fmtINR(k.monthDirectExpenditure)}</div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-100 border border-slate-200">
+          <div class="text-[10px] uppercase text-slate-600 font-semibold">Month Net Surplus</div>
+          <div class="text-lg font-extrabold tabular-nums mt-0.5 ${surplus >= 0 ? 'text-emerald-700' : 'text-red-600'}">${fmtINR(surplus)}</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-xs font-bold uppercase text-slate-500 mb-2">All Account Closing Balances (${mName} ${yr})</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${accPills}</div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+        <div class="p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+          <div class="font-bold text-slate-900 uppercase">Yearly Totals (${yr})</div>
+          <div class="flex justify-between"><span>Annual Direct Income:</span><span class="font-bold text-emerald-700 tabular-nums">${fmtINR(k.yearDirectIncome)}</span></div>
+          <div class="flex justify-between"><span>Annual Direct Expenditure:</span><span class="font-bold text-red-600 tabular-nums">${fmtINR(k.yearDirectExpenditure)}</span></div>
+          <div class="flex justify-between border-t pt-1"><span>Total Saving Funds Held:</span><span class="font-bold text-slate-900 tabular-nums">${fmtINR(k.totalSavingFundCombined)}</span></div>
+        </div>
+        <div class="p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+          <div class="font-bold text-slate-900 uppercase">Special Ledgers & Balances</div>
+          <div class="flex justify-between"><span>Share of God Remaining (5%):</span><span class="font-bold text-amber-700 tabular-nums">${fmtINR(APP_STATE.shareOfGod.remainingBalance)}</span></div>
+          <div class="flex justify-between"><span>Latif Da Remaining (10% PR):</span><span class="font-bold text-red-600 tabular-nums">${fmtINR(APP_STATE.latifDa.remainingBalance)}</span></div>
+          <div class="flex justify-between"><span>Total Liabilities (I Owe):</span><span class="font-bold text-red-600 tabular-nums">${fmtINR(k.totalLiabilitiesIOwe)}</span></div>
+          <div class="flex justify-between"><span>Total Receivables (Owed To Me):</span><span class="font-bold text-emerald-700 tabular-nums">${fmtINR(k.totalReceivablesOwedToMe)}</span></div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('quickSummaryModal').classList.remove('hidden');
+    document.getElementById('quickSummaryModal').classList.add('flex');
+  }
+
+  function closeQuickSummary() {
+    document.getElementById('quickSummaryModal').classList.add('hidden');
+    document.getElementById('quickSummaryModal').classList.remove('flex');
+  }
+
+  function copyQuickSummaryText() {
+    if (!APP_STATE) return;
+    const k = APP_STATE.kpis;
+    const mName = MONTHS[APP_STATE.selectedMonth - 1];
+    const yr = APP_STATE.selectedYear;
+    const accLines = APP_STATE.accounts.map(a => `• ${a.name}: ${fmtINR(a.closingBalance)}`).join('\n');
+    const txt = `*FINPILOT SUMMARY (${mName} ${yr})*\n` +
+      `Net Cash & Bank Balance: ${fmtINR(k.netBalance)}\n` +
+      `Month Direct Income: ${fmtINR(k.monthDirectIncome)}\n` +
+      `Month Direct Expense: ${fmtINR(k.monthDirectExpenditure)}\n` +
+      `Share of God Balance: ${fmtINR(APP_STATE.shareOfGod.remainingBalance)}\n` +
+      `Latif Da Balance: ${fmtINR(APP_STATE.latifDa.remainingBalance)}\n` +
+      `Saving Funds Total: ${fmtINR(k.totalSavingFundCombined)}\n\n` +
+      `*Accounts:*\n${accLines}`;
+    navigator.clipboard.writeText(txt).then(() => {
+      showToast('Formatted summary copied to clipboard!', false);
+    });
+  }
+
+  /* ================= DRILL-DOWN MODALS ================= */
+  function closeDrillDown() {
+    document.getElementById('drillDownModal').classList.add('hidden');
+    document.getElementById('drillDownModal').classList.remove('flex');
+  }
+
+  function openAccountDrillDown(accName) {
+    const acc = APP_STATE.accounts.find(a => a.name === accName);
+    if (!acc) return;
+    const selYM = APP_STATE.selectedYear + '-' + String(APP_STATE.selectedMonth).padStart(2, '0');
+    const mName = MONTHS[APP_STATE.selectedMonth - 1];
+    document.getElementById('drillTitle').textContent = `${accName} — ${mName} ${APP_STATE.selectedYear} Statement`;
+    document.getElementById('drillSub').textContent = `Opening: ${fmtINR(acc.openingBalance)}  |  Closing: ${fmtINR(acc.closingBalance)}`;
+
+    const txs = APP_STATE.transactions.filter(t =>
+      t.date.startsWith(selYM) && (t.sourceAccount === accName || t.destAccount === accName)
+    );
+
+    const rows = txs.length ? txs.map(t => {
+      const isIn = (t.destAccount === accName);
+      return `
+        <tr class="border-b border-slate-100 text-xs">
+          <td class="py-2 px-2">${t.date}</td>
+          <td class="py-2 px-2 font-semibold">${t.type} — ${t.category}</td>
+          <td class="py-2 px-2 text-slate-500">${t.description || '-'}</td>
+          <td class="py-2 px-2 text-right font-bold tabular-nums ${isIn ? 'text-emerald-600' : 'text-red-600'}">
+            ${isIn ? '+' : '-'}${fmtINR(t.amount)}
+          </td>
+        </tr>
+      `;
+    }).join('') : '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">No movements in this account for the selected month.</td></tr>';
+
+    document.getElementById('drillBody').innerHTML = `
+      <table class="w-full text-left border-collapse">
+        <thead><tr class="bg-slate-50 border-b text-[11px] uppercase text-slate-600">
+          <th class="py-2 px-2">Date</th><th class="py-2 px-2">Type / Category</th><th class="py-2 px-2">Note</th><th class="py-2 px-2 text-right">Impact</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+    document.getElementById('drillDownModal').classList.remove('hidden');
+    document.getElementById('drillDownModal').classList.add('flex');
+  }
+
+  function openIncomeDrillDown() {
+    const mName = MONTHS[APP_STATE.selectedMonth - 1];
+    document.getElementById('drillTitle').textContent = `Direct Income Breakdown — ${mName} ${APP_STATE.selectedYear}`;
+    document.getElementById('drillSub').textContent = `Project Road shown at 90% Direct Income portion`;
+    const mMap = APP_STATE.breakdowns.incomeByCategoryMonth;
+    const yMap = APP_STATE.breakdowns.incomeByCategoryYear;
+    const cats = APP_STATE.categories.INCOME;
+
+    document.getElementById('drillBody').innerHTML = `
+      <table class="w-full text-left text-xs border-collapse">
+        <thead><tr class="bg-slate-50 border-b uppercase text-slate-600">
+          <th class="py-2 px-2">Category</th><th class="py-2 px-2 text-right">${mName}</th><th class="py-2 px-2 text-right">Year ${APP_STATE.selectedYear}</th>
+        </tr></thead>
+        <tbody class="divide-y">
+          ${cats.map(c => `
+            <tr>
+              <td class="py-2 px-2 font-semibold">${c}</td>
+              <td class="py-2 px-2 text-right text-emerald-700 font-bold tabular-nums">${fmtINR(mMap[c] || 0)}</td>
+              <td class="py-2 px-2 text-right font-semibold tabular-nums">${fmtINR(yMap[c] || 0)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+    document.getElementById('drillDownModal').classList.remove('hidden');
+    document.getElementById('drillDownModal').classList.add('flex');
+  }
+
+  function openExpenditureDrillDown() {
+    const mName = MONTHS[APP_STATE.selectedMonth - 1];
+    const totalM = APP_STATE.kpis.monthDirectExpenditure || 0;
+    document.getElementById('drillTitle').textContent = `Direct Expenditure Breakdown — ${mName} ${APP_STATE.selectedYear}`;
+    document.getElementById('drillSub').textContent = `Ranked by highest spending in ${mName}`;
+    const mMap = APP_STATE.breakdowns.expByCategoryMonth;
+    const yMap = APP_STATE.breakdowns.expByCategoryYear;
+    const sortedCats = [...APP_STATE.categories.EXPENDITURE].sort((a, b) => (mMap[b] || 0) - (mMap[a] || 0));
+
+    document.getElementById('drillBody').innerHTML = `
+      <table class="w-full text-left text-xs border-collapse">
+        <thead><tr class="bg-slate-50 border-b uppercase text-slate-600">
+          <th class="py-2 px-2">Category</th><th class="py-2 px-2 text-right">${mName}</th><th class="py-2 px-2 text-right">Share</th><th class="py-2 px-2 text-right">Year ${APP_STATE.selectedYear}</th>
+        </tr></thead>
+        <tbody class="divide-y">
+          ${sortedCats.map(c => {
+            const val = mMap[c] || 0;
+            const pct = totalM > 0 ? ((val / totalM) * 100).toFixed(1) + '%' : '0%';
+            return `
+              <tr>
+                <td class="py-2 px-2 font-semibold">${c}</td>
+                <td class="py-2 px-2 text-right text-red-600 font-bold tabular-nums">${fmtINR(val)}</td>
+                <td class="py-2 px-2 text-right text-slate-500 tabular-nums">${pct}</td>
+                <td class="py-2 px-2 text-right font-semibold tabular-nums">${fmtINR(yMap[c] || 0)}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+    document.getElementById('drillDownModal').classList.remove('hidden');
+    document.getElementById('drillDownModal').classList.add('flex');
+  }
+
+  function openPersonDrillDown(personName) {
+    const pObj = APP_STATE.personBalances.find(p => p.name === personName);
+    document.getElementById('drillTitle').textContent = `Party Ledger — ${personName}`;
+    document.getElementById('drillSub').textContent = pObj
+      ? `Total Inflow: ${fmtINR(pObj.totalInflow)}  |  Total Outflow: ${fmtINR(pObj.totalOutflow)}`
+      : '';
+
+    const txs = APP_STATE.transactions.filter(t =>
+      t.category === personName || (personName === 'LATIF DA' && t.type === 'INCOME' && t.category === 'PROJECT ROAD')
+    );
+
+    const rows = txs.length ? txs.map(t => {
+      const isPR = (t.type === 'INCOME' && t.category === 'PROJECT ROAD');
+      const amt = isPR ? (t.amount * 0.10) : t.amount;
+      const isCredit = (t.type === 'INFLOW' || isPR);
+      return `
+        <tr class="border-b border-slate-100 text-xs">
+          <td class="py-2 px-2">${t.date}</td>
+          <td class="py-2 px-2 font-semibold">${isPR ? '10% PROJECT ROAD' : t.type}</td>
+          <td class="py-2 px-2 text-slate-500">${t.description || '-'}</td>
+          <td class="py-2 px-2 text-right font-bold tabular-nums ${isCredit ? 'text-red-600' : 'text-emerald-600'}">
+            ${isCredit ? '+' : '-'}${fmtINR(amt)}
+          </td>
+        </tr>
+      `;
+    }).join('') : '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">No entries recorded for this person yet.</td></tr>';
+
+    document.getElementById('drillBody').innerHTML = `
+      <table class="w-full text-left border-collapse">
+        <thead><tr class="bg-slate-50 border-b text-[11px] uppercase text-slate-600">
+          <th class="py-2 px-2">Date</th><th class="py-2 px-2">Type</th><th class="py-2 px-2">Description</th><th class="py-2 px-2 text-right">Amount</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+    document.getElementById('drillDownModal').classList.remove('hidden');
+    document.getElementById('drillDownModal').classList.add('flex');
+  }
+
   /* ================= DASHBOARD RENDERING ================= */
+  function setPersonFilter(mode) {
+    PERSON_FILTER = mode;
+    ['ALL','I_OWE','OWES_ME','SETTLED'].forEach(m => {
+      const btn = document.getElementById('pFilter-' + m);
+      if (btn) {
+        btn.className = (m === mode)
+          ? 'px-2.5 py-1 rounded-md bg-slate-900 text-white'
+          : 'px-2.5 py-1 rounded-md bg-slate-100 text-slate-700';
+      }
+    });
+    renderPersonList();
+  }
+
+  function renderPersonList() {
+    const pList = document.getElementById('dashPersonList');
+    const items = (APP_STATE.personBalances || []).filter(p => {
+      if (PERSON_FILTER === 'I_OWE') return p.netBalance > 0;
+      if (PERSON_FILTER === 'OWES_ME') return p.netBalance < 0;
+      if (PERSON_FILTER === 'SETTLED') return p.netBalance === 0;
+      return true;
+    });
+
+    if (items.length === 0) {
+      pList.innerHTML = '<div class="py-4 text-xs text-slate-400 text-center">No matching person records.</div>';
+      return;
+    }
+
+    pList.innerHTML = items.map(p => {
+      let badge = '<span class="text-slate-500 font-semibold">₹0.00 (Settled)</span>';
+      if (p.netBalance > 0) badge = `<span class="text-red-600 font-bold">I Owe ${fmtINR(p.netBalance)}</span>`;
+      if (p.netBalance < 0) badge = `<span class="text-emerald-600 font-bold">Owes Me ${fmtINR(Math.abs(p.netBalance))}</span>`;
+      return `
+        <div onclick="openPersonDrillDown('${p.name}')" class="py-2 px-1.5 hover:bg-slate-50 rounded cursor-pointer flex items-center justify-between">
+          <span class="font-medium text-slate-800 hover:underline">${p.name}</span>
+          <span class="tabular-nums text-xs">${badge}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
   function renderDashboard() {
     const k = APP_STATE.kpis;
     document.getElementById('kpiNetBalance').textContent = fmtINR(k.netBalance);
@@ -909,8 +1329,11 @@
     grid.innerHTML = APP_STATE.accounts.map(acc => {
       const pos = acc.closingBalance >= 0;
       return `
-        <div class="p-3.5 rounded-xl border ${pos ? 'border-slate-200 bg-slate-50/70' : 'border-red-200 bg-red-50/50'}">
-          <div class="text-xs font-bold text-slate-700 truncate">${acc.name}</div>
+        <div onclick="openAccountDrillDown('${acc.name}')" class="clickable-card p-3.5 rounded-xl border ${pos ? 'border-slate-200 bg-slate-50/70' : 'border-red-200 bg-red-50/50'}">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700 truncate">${acc.name}</span>
+            <span class="text-[10px] text-slate-400">↗</span>
+          </div>
           <div class="text-base font-extrabold ${pos ? 'text-emerald-700' : 'text-red-600'} tabular-nums mt-1">${fmtINR(acc.closingBalance)}</div>
           <div class="text-[10px] text-slate-500 mt-1 tabular-nums">Open: ${fmtINR(acc.openingBalance)}</div>
         </div>
@@ -919,22 +1342,7 @@
 
     document.getElementById('kpiTotalIOwe').textContent = fmtINR(k.totalLiabilitiesIOwe);
     document.getElementById('kpiTotalOwedToMe').textContent = fmtINR(k.totalReceivablesOwedToMe);
-    const pList = document.getElementById('dashPersonList');
-    if (APP_STATE.personBalances.length === 0) {
-      pList.innerHTML = '<div class="py-4 text-xs text-slate-400 text-center">No person balances recorded yet.</div>';
-    } else {
-      pList.innerHTML = APP_STATE.personBalances.map(p => {
-        let badge = '<span class="text-slate-500 font-semibold">₹0.00 (Settled)</span>';
-        if (p.netBalance > 0) badge = `<span class="text-red-600 font-bold">I Owe ${fmtINR(p.netBalance)}</span>`;
-        if (p.netBalance < 0) badge = `<span class="text-emerald-600 font-bold">Owes Me ${fmtINR(Math.abs(p.netBalance))}</span>`;
-        return `
-          <div class="py-2 flex items-center justify-between">
-            <span class="font-medium text-slate-800">${p.name}</span>
-            <span class="tabular-nums text-xs">${badge}</span>
-          </div>
-        `;
-      }).join('');
-    }
+    renderPersonList();
 
     const ld = APP_STATE.latifDa;
     document.getElementById('dashLatifAlloc').textContent = fmtINR(ld.totalAllocated);
@@ -951,7 +1359,7 @@
 
     document.getElementById('dashTotalFunds').textContent = fmtINR(k.totalSavingFundCombined);
     document.getElementById('dashSavingFundsGrid').innerHTML = APP_STATE.savingFunds.map(f => `
-      <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60">
+      <div onclick="switchTab('funds')" class="clickable-card p-3.5 rounded-xl border border-slate-200 bg-slate-50/60">
         <div class="text-xs font-bold text-slate-800">${f.name}</div>
         <div class="text-base font-extrabold text-slate-900 tabular-nums mt-1">${fmtINR(f.balance)}</div>
         <div class="flex justify-between text-[10px] text-slate-500 mt-1.5 tabular-nums">
@@ -1194,6 +1602,17 @@
   }
 
   /* ================= TRANSACTION HISTORY, EDIT & DELETE ================= */
+  function clearHistoryFilters(reRender = true) {
+    document.getElementById('filterSearchDesc').value = '';
+    document.getElementById('filterSearchCat').value = '';
+    document.getElementById('filterYear').value = '';
+    document.getElementById('filterMonth').value = '';
+    document.getElementById('filterType').value = '';
+    document.getElementById('filterAccount').value = '';
+    document.getElementById('filterExactDate').value = '';
+    if (reRender) renderTransactionHistory();
+  }
+
   function renderTransactionHistory() {
     if (!APP_STATE) return;
     const accFilter = document.getElementById('filterAccount');
@@ -1207,8 +1626,10 @@
     const fMonth = document.getElementById('filterMonth').value;
     const fType = document.getElementById('filterType').value;
     const fAcc = accFilter.value;
+    const fExact = document.getElementById('filterExactDate').value;
 
     const filtered = APP_STATE.transactions.filter(t => {
+      if (fExact && t.date !== fExact) return false;
       if (qDesc && !t.description.toLowerCase().includes(qDesc)) return false;
       if (qCat && !t.category.toLowerCase().includes(qCat)) return false;
       if (fYear && !t.date.startsWith(fYear)) return false;
@@ -1570,6 +1991,17 @@
       : '<tr><td colspan="5" class="py-6 text-center text-slate-400">No Share of God entries yet.</td></tr>';
   }
 
+  function setReportView(view) {
+    ['ALL','STATEMENTS','CATEGORIES'].forEach(v => {
+      const b = document.getElementById('repBtn-' + v);
+      if (b) b.className = (v === view)
+        ? 'px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold'
+        : 'px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold';
+    });
+    document.getElementById('repBlockStatements').classList.toggle('hidden', view === 'CATEGORIES');
+    document.getElementById('repBlockCategories').classList.toggle('hidden', view === 'STATEMENTS');
+  }
+
   function renderReportsPage() {
     if (!APP_STATE) return;
     const k = APP_STATE.kpis;
@@ -1594,6 +2026,26 @@
         <td class="py-1.5 px-2 text-right text-emerald-700 tabular-nums">${fmtINR(r.directIncome)}</td>
         <td class="py-1.5 px-2 text-right text-red-600 tabular-nums">${fmtINR(r.directExpenditure)}</td>
         <td class="py-1.5 px-2 text-right font-bold tabular-nums">${fmtINR(r.closingBalance)}</td>
+      </tr>
+    `).join('');
+
+    const incM = APP_STATE.breakdowns.incomeByCategoryMonth;
+    const incY = APP_STATE.breakdowns.incomeByCategoryYear;
+    document.getElementById('repCatIncomeBody').innerHTML = APP_STATE.categories.INCOME.map(c => `
+      <tr>
+        <td class="py-2 px-2 font-medium">${c}</td>
+        <td class="py-2 px-2 text-right text-emerald-700 font-semibold tabular-nums">${fmtINR(incM[c] || 0)}</td>
+        <td class="py-2 px-2 text-right font-bold tabular-nums">${fmtINR(incY[c] || 0)}</td>
+      </tr>
+    `).join('');
+
+    const expM = APP_STATE.breakdowns.expByCategoryMonth;
+    const expY = APP_STATE.breakdowns.expByCategoryYear;
+    document.getElementById('repCatExpBody').innerHTML = APP_STATE.categories.EXPENDITURE.map(c => `
+      <tr>
+        <td class="py-2 px-2 font-medium">${c}</td>
+        <td class="py-2 px-2 text-right text-red-600 font-semibold tabular-nums">${fmtINR(expM[c] || 0)}</td>
+        <td class="py-2 px-2 text-right font-bold tabular-nums">${fmtINR(expY[c] || 0)}</td>
       </tr>
     `).join('');
   }
