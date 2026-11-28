@@ -39,7 +39,7 @@
   <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden max-w-md px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition-all"></div>
 
   <!-- ONE-CLICK EXECUTIVE QUICK SUMMARY MODAL -->
-  <div id="quickSummaryModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4 overflow-y-auto">
+  <div id="quickSummaryModal" onclick="if(event.target===this) closeQuickSummary()" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl border border-slate-200 my-6">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200">
         <div>
@@ -48,6 +48,7 @@
             <span id="qsPeriodBadge" class="text-xs font-bold text-slate-600"></span>
           </div>
           <h2 class="text-lg font-extrabold text-slate-900 mt-1">FINPILOT Complete Financial Summary</h2>
+          <p class="text-[11px] text-slate-500">Click any box, account pill, or balance below to inspect full details</p>
         </div>
         <div class="flex items-center gap-2">
           <button onclick="copyQuickSummaryText()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg">
@@ -61,7 +62,7 @@
   </div>
 
   <!-- DRILL-DOWN DETAIL MODAL -->
-  <div id="drillDownModal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4 overflow-y-auto">
+  <div id="drillDownModal" onclick="if(event.target===this) closeDrillDown()" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 my-6">
       <div class="flex items-center justify-between pb-3 border-b border-slate-200">
         <div>
@@ -289,7 +290,7 @@
 
           <!-- NET BALANCE & CLICKABLE KPI CARDS -->
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-            <div onclick="openQuickSummary()" class="card clickable-card p-5 bg-slate-900 text-white border-slate-900" title="Click for Complete Executive Snapshot">
+            <div onclick="openQuickSummary()" class="card clickable-card p-5 bg-slate-900 text-white border-slate-900">
               <div class="flex items-center justify-between">
                 <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Net Cash & Bank Balance</span>
                 <span class="text-[10px] text-emerald-400">⚡ View All</span>
@@ -298,7 +299,7 @@
               <div class="text-[11px] text-slate-400 mt-2">Click for 1-click full summary</div>
             </div>
 
-            <div onclick="openIncomeDrillDown()" class="card clickable-card p-5" title="Click for Category-Wise Income Breakdown">
+            <div onclick="openIncomeDrillDown()" class="card clickable-card p-5">
               <div class="flex items-center justify-between">
                 <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Total Cash Inflow</span>
                 <span class="text-[10px] font-semibold text-emerald-700">Details ↗</span>
@@ -307,7 +308,7 @@
               <div class="text-[11px] text-slate-500 mt-2">Direct Income (100% PR) + Inflow</div>
             </div>
 
-            <div onclick="openIncomeDrillDown()" class="card clickable-card p-5" title="Click for Category-Wise Direct Income">
+            <div onclick="openIncomeDrillDown()" class="card clickable-card p-5">
               <div class="flex items-center justify-between">
                 <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Direct Income</span>
                 <span class="text-[10px] font-semibold text-emerald-700">Breakdown ↗</span>
@@ -316,7 +317,7 @@
               <div id="kpiYearDirectIncome" class="text-xs text-slate-600 font-medium mt-2 tabular-nums">Yearly: ₹0.00</div>
             </div>
 
-            <div onclick="openExpenditureDrillDown()" class="card clickable-card p-5" title="Click for Category-Wise Direct Expenditure">
+            <div onclick="openExpenditureDrillDown()" class="card clickable-card p-5">
               <div class="flex items-center justify-between">
                 <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Direct Expenditure</span>
                 <span class="text-[10px] font-semibold text-red-600">Breakdown ↗</span>
@@ -325,7 +326,7 @@
               <div id="kpiYearDirectExp" class="text-xs text-slate-600 font-medium mt-2 tabular-nums">Yearly: ₹0.00</div>
             </div>
 
-            <div onclick="switchTab('sog')" class="card clickable-card p-5" title="Open Share of God Ledger">
+            <div onclick="switchTab('sog')" class="card clickable-card p-5">
               <div class="flex items-center justify-between">
                 <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Share of God Bal</span>
                 <span class="text-[10px] font-semibold text-amber-700">Ledger ↗</span>
@@ -349,17 +350,17 @@
 
           <!-- INFLOW/OUTFLOW (WITH FILTER PILLS), LATIF DA & SHARE OF GOD PANELS -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div class="card p-5 flex flex-col">
+            <div id="partyLedgerPanel" class="card p-5 flex flex-col">
               <div class="flex items-center justify-between mb-2">
                 <h3 class="text-base font-bold text-slate-900">Party & Person Ledger</h3>
                 <span class="text-[10px] text-slate-400">Click name for history</span>
               </div>
               <div class="grid grid-cols-2 gap-2.5 mb-3">
-                <div class="p-3 rounded-xl bg-red-50 border border-red-100">
+                <div onclick="setPersonFilter('I_OWE')" class="clickable-card p-3 rounded-xl bg-red-50 border border-red-100">
                   <div class="text-[11px] font-semibold text-red-700 uppercase">Amount I Owe (Red)</div>
                   <div id="kpiTotalIOwe" class="text-lg font-extrabold text-red-600 tabular-nums mt-0.5">₹0.00</div>
                 </div>
-                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+                <div onclick="setPersonFilter('OWES_ME')" class="clickable-card p-3 rounded-xl bg-emerald-50 border border-emerald-100">
                   <div class="text-[11px] font-semibold text-emerald-700 uppercase">Owed To Me (Green)</div>
                   <div id="kpiTotalOwedToMe" class="text-lg font-extrabold text-emerald-600 tabular-nums mt-0.5">₹0.00</div>
                 </div>
@@ -381,15 +382,15 @@
                 </div>
                 <p class="text-xs text-slate-500 mb-4">Auto-credited 10% from every PROJECT ROAD income</p>
                 <div class="space-y-2.5 text-sm">
-                  <div class="flex justify-between p-2.5 rounded-lg bg-slate-50">
+                  <div onclick="openPersonDrillDown('LATIF DA')" class="clickable-card flex justify-between p-2.5 rounded-lg bg-slate-50">
                     <span class="text-slate-600">Total Allocated (10% + Inflow)</span>
                     <span id="dashLatifAlloc" class="font-bold text-slate-900 tabular-nums">₹0.00</span>
                   </div>
-                  <div class="flex justify-between p-2.5 rounded-lg bg-slate-50">
+                  <div onclick="openPersonDrillDown('LATIF DA')" class="clickable-card flex justify-between p-2.5 rounded-lg bg-slate-50">
                     <span class="text-slate-600">Total Paid (Outflow)</span>
                     <span id="dashLatifPaid" class="font-bold text-emerald-600 tabular-nums">₹0.00</span>
                   </div>
-                  <div class="flex justify-between p-3 rounded-lg bg-red-50 border border-red-100">
+                  <div onclick="openPersonDrillDown('LATIF DA')" class="clickable-card flex justify-between p-3 rounded-lg bg-red-50 border border-red-100">
                     <span class="font-semibold text-red-800">Remaining Balance Owed</span>
                     <span id="dashLatifRem" class="font-extrabold text-red-600 tabular-nums">₹0.00</span>
                   </div>
@@ -428,7 +429,7 @@
                     <span class="text-slate-600">Cumulative Payment</span>
                     <span id="dashSogCumPaid" class="font-semibold tabular-nums">₹0.00</span>
                   </div>
-                  <div class="flex justify-between p-2.5 rounded-lg bg-amber-50 border border-amber-200 mt-1">
+                  <div onclick="switchTab('sog')" class="clickable-card flex justify-between p-2.5 rounded-lg bg-amber-50 border border-amber-200 mt-1">
                     <span class="font-bold text-amber-900">Remaining Balance</span>
                     <span id="dashSogBal" class="font-extrabold text-amber-700 tabular-nums">₹0.00</span>
                   </div>
@@ -443,9 +444,9 @@
                 <h3 class="text-base font-bold text-slate-900">Saving Funds Summary</h3>
                 <p class="text-xs text-slate-500">Tracked via real account transfers • Included inside Cash/Bank balances above</p>
               </div>
-              <div class="px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-bold text-slate-800 tabular-nums">
-                Total Earmarked Funds: <span id="dashTotalFunds">₹0.00</span>
-              </div>
+              <button onclick="switchTab('funds')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 tabular-nums">
+                Total Earmarked Funds: <span id="dashTotalFunds">₹0.00</span> →
+              </button>
             </div>
             <div id="dashSavingFundsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
           </div>
@@ -801,6 +802,7 @@
               <button onclick="setReportView('ALL')" id="repBtn-ALL" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">All Summaries</button>
               <button onclick="setReportView('STATEMENTS')" id="repBtn-STATEMENTS" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Monthly & Yearly</button>
               <button onclick="setReportView('CATEGORIES')" id="repBtn-CATEGORIES" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Category Matrix</button>
+              <button onclick="setReportView('FUNDS')" id="repBtn-FUNDS" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Saving Funds</button>
               <button onclick="window.print()" class="px-3.5 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded-lg">🖨️ Print / PDF</button>
             </div>
           </div>
@@ -865,6 +867,24 @@
                   </tr>
                 </thead>
                 <tbody id="repCatExpBody" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="repBlockFunds" class="card p-5">
+            <h3 class="font-bold text-base text-slate-900 border-b pb-2 mb-3">Saving Fund Movement Summary</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead>
+                  <tr class="bg-slate-50 border-b text-slate-600 uppercase">
+                    <th class="py-2 px-2">Saving Fund</th>
+                    <th class="py-2 px-2 text-right">Total Deposits</th>
+                    <th class="py-2 px-2 text-right">Total Withdrawals</th>
+                    <th class="py-2 px-2 text-right">Closing Fund Balance</th>
+                    <th class="py-2 px-2">Held In Account(s)</th>
+                  </tr>
+                </thead>
+                <tbody id="repFundsTableBody" class="divide-y"></tbody>
               </table>
             </div>
           </div>
@@ -1050,8 +1070,8 @@
     document.getElementById('qsPeriodBadge').textContent = `${mName} ${yr}`;
 
     const accPills = APP_STATE.accounts.map(a => `
-      <div class="flex justify-between px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-        <span class="font-semibold text-slate-700">${a.name}</span>
+      <div onclick="openAccountDrillDown('${a.name}')" class="clickable-card flex justify-between items-center px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+        <span class="font-semibold text-slate-700">${a.name} <span class="text-[10px] text-slate-400">↗</span></span>
         <span class="font-bold tabular-nums ${a.closingBalance >= 0 ? 'text-emerald-700' : 'text-red-600'}">${fmtINR(a.closingBalance)}</span>
       </div>
     `).join('');
@@ -1060,42 +1080,56 @@
 
     document.getElementById('quickSummaryBody').innerHTML = `
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="p-3.5 rounded-xl bg-slate-900 text-white">
-          <div class="text-[10px] uppercase text-slate-400 font-semibold">Net Cash & Bank</div>
+        <div onclick="closeQuickSummary(); switchTab('accounts');" class="clickable-card p-3.5 rounded-xl bg-slate-900 text-white">
+          <div class="text-[10px] uppercase text-slate-400 font-semibold">Net Cash & Bank ↗</div>
           <div class="text-lg font-extrabold text-emerald-400 tabular-nums mt-0.5">${fmtINR(k.netBalance)}</div>
         </div>
-        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
-          <div class="text-[10px] uppercase text-emerald-800 font-semibold">Month Direct Income</div>
+        <div onclick="openIncomeDrillDown()" class="clickable-card p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+          <div class="text-[10px] uppercase text-emerald-800 font-semibold">Month Direct Income ↗</div>
           <div class="text-lg font-extrabold text-emerald-700 tabular-nums mt-0.5">${fmtINR(k.monthDirectIncome)}</div>
         </div>
-        <div class="p-3.5 rounded-xl bg-red-50 border border-red-200">
-          <div class="text-[10px] uppercase text-red-800 font-semibold">Month Direct Expense</div>
+        <div onclick="openExpenditureDrillDown()" class="clickable-card p-3.5 rounded-xl bg-red-50 border border-red-200">
+          <div class="text-[10px] uppercase text-red-800 font-semibold">Month Direct Expense ↗</div>
           <div class="text-lg font-extrabold text-red-600 tabular-nums mt-0.5">${fmtINR(k.monthDirectExpenditure)}</div>
         </div>
-        <div class="p-3.5 rounded-xl bg-slate-100 border border-slate-200">
-          <div class="text-[10px] uppercase text-slate-600 font-semibold">Month Net Surplus</div>
+        <div onclick="closeQuickSummary(); switchTab('reports');" class="clickable-card p-3.5 rounded-xl bg-slate-100 border border-slate-200">
+          <div class="text-[10px] uppercase text-slate-600 font-semibold">Month Net Surplus ↗</div>
           <div class="text-lg font-extrabold tabular-nums mt-0.5 ${surplus >= 0 ? 'text-emerald-700' : 'text-red-600'}">${fmtINR(surplus)}</div>
         </div>
       </div>
 
       <div>
-        <div class="text-xs font-bold uppercase text-slate-500 mb-2">All Account Closing Balances (${mName} ${yr})</div>
+        <div class="text-xs font-bold uppercase text-slate-500 mb-2">All Account Closing Balances — Click Any Account (${mName} ${yr})</div>
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${accPills}</div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-        <div class="p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+        <div class="p-3.5 rounded-xl border border-slate-200 space-y-2 text-xs">
           <div class="font-bold text-slate-900 uppercase">Yearly Totals (${yr})</div>
-          <div class="flex justify-between"><span>Annual Direct Income:</span><span class="font-bold text-emerald-700 tabular-nums">${fmtINR(k.yearDirectIncome)}</span></div>
-          <div class="flex justify-between"><span>Annual Direct Expenditure:</span><span class="font-bold text-red-600 tabular-nums">${fmtINR(k.yearDirectExpenditure)}</span></div>
-          <div class="flex justify-between border-t pt-1"><span>Total Saving Funds Held:</span><span class="font-bold text-slate-900 tabular-nums">${fmtINR(k.totalSavingFundCombined)}</span></div>
+          <div onclick="openIncomeDrillDown()" class="clickable-card flex justify-between p-1.5 rounded bg-slate-50">
+            <span>Annual Direct Income ↗</span><span class="font-bold text-emerald-700 tabular-nums">${fmtINR(k.yearDirectIncome)}</span>
+          </div>
+          <div onclick="openExpenditureDrillDown()" class="clickable-card flex justify-between p-1.5 rounded bg-slate-50">
+            <span>Annual Direct Expenditure ↗</span><span class="font-bold text-red-600 tabular-nums">${fmtINR(k.yearDirectExpenditure)}</span>
+          </div>
+          <div onclick="closeQuickSummary(); switchTab('funds');" class="clickable-card flex justify-between p-1.5 rounded bg-slate-50">
+            <span>Total Saving Funds Held ↗</span><span class="font-bold text-slate-900 tabular-nums">${fmtINR(k.totalSavingFundCombined)}</span>
+          </div>
         </div>
-        <div class="p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+        <div class="p-3.5 rounded-xl border border-slate-200 space-y-2 text-xs">
           <div class="font-bold text-slate-900 uppercase">Special Ledgers & Balances</div>
-          <div class="flex justify-between"><span>Share of God Remaining (5%):</span><span class="font-bold text-amber-700 tabular-nums">${fmtINR(APP_STATE.shareOfGod.remainingBalance)}</span></div>
-          <div class="flex justify-between"><span>Latif Da Remaining (10% PR):</span><span class="font-bold text-red-600 tabular-nums">${fmtINR(APP_STATE.latifDa.remainingBalance)}</span></div>
-          <div class="flex justify-between"><span>Total Liabilities (I Owe):</span><span class="font-bold text-red-600 tabular-nums">${fmtINR(k.totalLiabilitiesIOwe)}</span></div>
-          <div class="flex justify-between"><span>Total Receivables (Owed To Me):</span><span class="font-bold text-emerald-700 tabular-nums">${fmtINR(k.totalReceivablesOwedToMe)}</span></div>
+          <div onclick="closeQuickSummary(); switchTab('sog');" class="clickable-card flex justify-between p-1.5 rounded bg-amber-50/70">
+            <span>Share of God Remaining (5%) ↗</span><span class="font-bold text-amber-700 tabular-nums">${fmtINR(APP_STATE.shareOfGod.remainingBalance)}</span>
+          </div>
+          <div onclick="openPersonDrillDown('LATIF DA')" class="clickable-card flex justify-between p-1.5 rounded bg-red-50/60">
+            <span>Latif Da Remaining (10% PR) ↗</span><span class="font-bold text-red-600 tabular-nums">${fmtINR(APP_STATE.latifDa.remainingBalance)}</span>
+          </div>
+          <div onclick="closeQuickSummary(); setPersonFilter('I_OWE'); document.getElementById('partyLedgerPanel').scrollIntoView({behavior:'smooth'});" class="clickable-card flex justify-between p-1.5 rounded bg-red-50/60">
+            <span>Total Liabilities (I Owe) ↗</span><span class="font-bold text-red-600 tabular-nums">${fmtINR(k.totalLiabilitiesIOwe)}</span>
+          </div>
+          <div onclick="closeQuickSummary(); setPersonFilter('OWES_ME'); document.getElementById('partyLedgerPanel').scrollIntoView({behavior:'smooth'});" class="clickable-card flex justify-between p-1.5 rounded bg-emerald-50/60">
+            <span>Total Receivables (Owed To Me) ↗</span><span class="font-bold text-emerald-700 tabular-nums">${fmtINR(k.totalReceivablesOwedToMe)}</span>
+          </div>
         </div>
       </div>
     `;
@@ -1307,7 +1341,10 @@
       if (p.netBalance < 0) badge = `<span class="text-emerald-600 font-bold">Owes Me ${fmtINR(Math.abs(p.netBalance))}</span>`;
       return `
         <div onclick="openPersonDrillDown('${p.name}')" class="py-2 px-1.5 hover:bg-slate-50 rounded cursor-pointer flex items-center justify-between">
-          <span class="font-medium text-slate-800 hover:underline">${p.name}</span>
+          <div>
+            <div class="font-medium text-slate-800 hover:underline">${p.name} ↗</div>
+            <div class="text-[10px] text-slate-400 tabular-nums">In: ${fmtINR(p.totalInflow)} | Out: ${fmtINR(p.totalOutflow)}</div>
+          </div>
           <span class="tabular-nums text-xs">${badge}</span>
         </div>
       `;
@@ -1360,7 +1397,7 @@
     document.getElementById('dashTotalFunds').textContent = fmtINR(k.totalSavingFundCombined);
     document.getElementById('dashSavingFundsGrid').innerHTML = APP_STATE.savingFunds.map(f => `
       <div onclick="switchTab('funds')" class="clickable-card p-3.5 rounded-xl border border-slate-200 bg-slate-50/60">
-        <div class="text-xs font-bold text-slate-800">${f.name}</div>
+        <div class="text-xs font-bold text-slate-800">${f.name} ↗</div>
         <div class="text-base font-extrabold text-slate-900 tabular-nums mt-1">${fmtINR(f.balance)}</div>
         <div class="flex justify-between text-[10px] text-slate-500 mt-1.5 tabular-nums">
           <span>In: ${fmtINR(f.deposits)}</span>
@@ -1992,14 +2029,15 @@
   }
 
   function setReportView(view) {
-    ['ALL','STATEMENTS','CATEGORIES'].forEach(v => {
+    ['ALL','STATEMENTS','CATEGORIES','FUNDS'].forEach(v => {
       const b = document.getElementById('repBtn-' + v);
       if (b) b.className = (v === view)
         ? 'px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold'
         : 'px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold';
     });
-    document.getElementById('repBlockStatements').classList.toggle('hidden', view === 'CATEGORIES');
-    document.getElementById('repBlockCategories').classList.toggle('hidden', view === 'STATEMENTS');
+    document.getElementById('repBlockStatements').classList.toggle('hidden', view !== 'ALL' && view !== 'STATEMENTS');
+    document.getElementById('repBlockCategories').classList.toggle('hidden', view !== 'ALL' && view !== 'CATEGORIES');
+    document.getElementById('repBlockFunds').classList.toggle('hidden', view !== 'ALL' && view !== 'FUNDS');
   }
 
   function renderReportsPage() {
@@ -2048,6 +2086,22 @@
         <td class="py-2 px-2 text-right font-bold tabular-nums">${fmtINR(expY[c] || 0)}</td>
       </tr>
     `).join('');
+
+    document.getElementById('repFundsTableBody').innerHTML = APP_STATE.savingFunds.map(f => {
+      const holdings = Object.entries(f.accountHoldings || {})
+        .filter(([, v]) => v > 0)
+        .map(([acc, v]) => `${acc}: ${fmtINR(v)}`)
+        .join(' • ') || '-';
+      return `
+        <tr>
+          <td class="py-2 px-2 font-bold">${f.name}</td>
+          <td class="py-2 px-2 text-right text-emerald-700 tabular-nums">${fmtINR(f.deposits)}</td>
+          <td class="py-2 px-2 text-right text-red-600 tabular-nums">${fmtINR(f.withdrawals)}</td>
+          <td class="py-2 px-2 text-right font-extrabold tabular-nums">${fmtINR(f.balance)}</td>
+          <td class="py-2 px-2 text-slate-500">${holdings}</td>
+        </tr>
+      `;
+    }).join('');
   }
 
   /* ================= SETTINGS & NAVIGATION ================= */
