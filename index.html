@@ -537,6 +537,11 @@
                     </button>
                   </div>
                 </div>
+                <div class="self-end">
+                  <button onclick="clearAllRoughData()" class="px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg">
+                    🗑️ Clear All Data
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1433,6 +1438,21 @@
     const dateStr = document.getElementById('roughDatePicker').value;
     try {
       const res = await apiCall({ action: 'deleteRoughEntry', id, date: dateStr });
+      ROUGH_STATE = res.roughData;
+      renderRoughNotebookPage();
+      showToast(res.message, false);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function clearAllRoughData() {
+    if (!confirm('Clear ALL Rough Notebook data and reset Initial Cash in Hand to ₹0? Your main FINPILOT accounting records will NOT be affected.')) {
+      return;
+    }
+    const dateStr = document.getElementById('roughDatePicker').value;
+    try {
+      const res = await apiCall({ action: 'clearRoughAll', date: dateStr });
       ROUGH_STATE = res.roughData;
       renderRoughNotebookPage();
       showToast(res.message, false);
